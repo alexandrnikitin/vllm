@@ -125,6 +125,12 @@ class SpeculativeConfig:
     for draft token generation. Reduces communication from O(vocab_size) to
     O(2 * tp_size) per token. Only applies to greedy draft selection in
     non-tree speculation."""
+    draft_sliding_window: int | None = Field(default=None, ge=1)
+    """Sliding window size for the draft model's attention layers. Limits
+    how far back the draft model attends during speculative decoding.
+    Can improve long-context performance since a shallow draft model
+    cannot effectively use very long contexts. Only supported for
+    eagle, eagle3, and draft_model methods."""
 
     # Ngram proposer configuration
     prompt_lookup_max: int | None = Field(default=None, ge=1)
@@ -830,6 +836,22 @@ class SpeculativeConfig:
                 f"{self.method} is only supported for {aux_hidden_states_supported}"
                 f" models. Got {self.target_model_config.hf_text_config.model_type=}"
             )
+        if self.draft_sliding_window is not None:
+            if self.method not in ("eagle", "eagle3", "draft_model"):
+                raise ValueError(
+                    "draft_sliding_window is only supported for eagle, "
+                    f"eagle3, and draft_model methods, got {self.method}"
+                )
+            if (
+                self.draft_model_config is not None
+                and self.draft_model_config.use_mla
+            ):
+                raise ValueError(
+                    "draft_sliding_window is not supported with MLA-based "
+                    "draft models (e.g., DeepSeek EAGLE-3). Use a "
+                    "Llama-based draft model instead."
+                )
+
         self.verify_equal_vocab_size_if_draft_model()
         return self
 

@@ -1259,15 +1259,27 @@ class SpecDecodeBaseProposer:
         Subclasses may override to apply additional config changes.
         """
         spec_cfg = self.speculative_config
+        draft_config = self.vllm_config
+
         if spec_cfg.moe_backend is not None:
-            return replace(
-                self.vllm_config,
+            draft_config = replace(
+                draft_config,
                 kernel_config=replace(
-                    self.vllm_config.kernel_config,
+                    draft_config.kernel_config,
                     moe_backend=spec_cfg.moe_backend,
                 ),
             )
-        return self.vllm_config
+
+        if spec_cfg.draft_sliding_window is not None:
+            draft_config = replace(
+                draft_config,
+                cache_config=replace(
+                    draft_config.cache_config,
+                    sliding_window=spec_cfg.draft_sliding_window,
+                ),
+            )
+
+        return draft_config
 
     def _get_model(self) -> nn.Module:
         """
